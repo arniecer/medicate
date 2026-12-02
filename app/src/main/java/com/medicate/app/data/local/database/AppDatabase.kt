@@ -2,7 +2,13 @@ package com.medicate.app.data.local.database
 
 import androidx.room.Database
 import androidx.room.RoomDatabase
-import com.medicate.app.data.local.dao.ProfileDao
+import com.medicate.app.data.local.dao.HorarioDao
+import com.medicate.app.data.local.dao.InventarioDao
+import com.medicate.app.data.local.dao.MedicamentoDao
+import com.medicate.app.data.local.dao.PerfilDao
+import com.medicate.app.data.local.dao.RenovacionDao
+import com.medicate.app.data.local.dao.TomaDao
+import com.medicate.app.data.local.dao.TratamientoDao
 import com.medicate.app.data.local.entity.Horario
 import com.medicate.app.data.local.entity.Inventario
 import com.medicate.app.data.local.entity.Medicamento
@@ -25,5 +31,17 @@ import com.medicate.app.data.local.entity.Tratamiento
 )
 abstract class AppDatabase : RoomDatabase() {
 
-    abstract fun profileDao(): ProfileDao
+    abstract fun perfilDao(): PerfilDao
+
+    abstract fun medicamentoDao(): MedicamentoDao
+
+    abstract fun tratamientoDao(): TratamientoDao
+
+    abstract fun horarioDao(): HorarioDao
+
+    abstract fun tomaDao(): TomaDao
+
+    abstract fun inventarioDao(): InventarioDao
+
+    abstract fun renovacionDao(): RenovacionDao
 }
