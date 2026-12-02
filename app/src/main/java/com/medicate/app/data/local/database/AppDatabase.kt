@@ -1,5 +1,7 @@
 package com.medicate.app.data.local.database
 
+import android.content.Context
+import androidx.room.Room
 import androidx.room.Database
 import androidx.room.RoomDatabase
 import com.medicate.app.data.local.dao.HorarioDao
@@ -27,9 +29,25 @@ import com.medicate.app.data.local.entity.Tratamiento
         Inventario::class,
         Renovacion::class
     ],
-    version = 1
+    version = 1,
+    exportSchema = true
 )
 abstract class AppDatabase : RoomDatabase() {
+
+    companion object {
+        @Volatile
+        private var instancia: AppDatabase? = null
+
+        fun obtenerInstancia(context: Context): AppDatabase =
+            instancia ?: synchronized(this) {
+                instancia ?: Room.databaseBuilder(
+                    context.applicationContext,
+                    AppDatabase::class.java,
+                    "medicate.db"
+                ).build().also { instancia = it }
+            }
+    }
+
 
     abstract fun perfilDao(): PerfilDao
 
