@@ -11,6 +11,10 @@ import kotlinx.coroutines.flow.Flow
 @Dao
 interface HorarioDao {
 
+    @Query("SELECT * FROM Horario WHERE tratamientoId = :tratamientoId AND activo = 1 ORDER BY id")
+    suspend fun obtenerActivosParaGenerar(tratamientoId: Long): List<Horario>
+
+
     // Inserta un horario y devuelve el ID generado.
     @Insert
     suspend fun insertar(horario: Horario): Long

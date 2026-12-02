@@ -11,6 +11,10 @@ import kotlinx.coroutines.flow.Flow
 @Dao
 interface TratamientoDao {
 
+    @Query("SELECT * FROM Tratamiento WHERE perfilId = :perfilId AND activo = 1 ORDER BY id")
+    suspend fun obtenerActivosParaGenerar(perfilId: Long): List<Tratamiento>
+
+
     // Inserta un tratamiento y devuelve el ID generado.
     @Insert
     suspend fun insertar(tratamiento: Tratamiento): Long

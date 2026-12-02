@@ -2,6 +2,7 @@ package com.medicate.app.data.local.dao
 
 import androidx.room.Dao
 import androidx.room.Delete
+import androidx.room.OnConflictStrategy
 import androidx.room.Insert
 import androidx.room.Query
 import androidx.room.Update
@@ -10,6 +11,10 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface TomaDao {
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertarSiNoExiste(toma: Toma): Long
+
 
     // Inserta una toma y devuelve el ID generado.
     @Insert
