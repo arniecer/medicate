@@ -4,6 +4,7 @@ import androidx.room.withTransaction
 import com.medicate.app.data.local.database.AppDatabase
 import com.medicate.app.data.local.entity.Horario
 import com.medicate.app.data.local.entity.Toma
+import com.medicate.app.data.local.entity.Tratamiento
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.format.DateTimeParseException
@@ -27,6 +28,80 @@ class TomaRepositorio(private val baseDeDatos: AppDatabase) {
 
     fun obtenerEntreFechas(perfilId: Long, desde: String, hasta: String): Flow<List<Toma>> =
         tomaDao.obtenerEntreFechas(perfilId, desde, hasta)
+
+    // Registra una toma pendiente y descuenta su cantidad en una sola transacción.
+    // La fecha y hora son las reales, no necesariamente las programadas.
+    suspend fun registrarToma(
+        perfilId: Long,
+        tomaId: Long,
+        fechaReal: String,
+        horaReal: String
+    ) {
+        validarFecha(fechaReal)
+        validarHoraReal(horaReal)
+
+        baseDeDatos.withTransaction {
+            val (toma, tratamiento) = obtenerTomaPendiente(perfilId, tomaId)
+
+            require(toma.cantidadProgramada.isFinite() && toma.cantidadProgramada > 0) {
+                "La cantidad de la toma no es válida"
+            }
+            val inventario = requireNotNull(
+                baseDeDatos.inventarioDao().buscarPorPerfilYMedicamento(
+                    perfilId, tratamiento.medicamentoId
+                )
+            ) { "No existe inventario para este medicamento" }
+
+            // No se convierten unidades automáticamente (por ejemplo, mg y ml).
+            require(toma.unidad.isNotBlank() && toma.unidad.trim() == inventario.unidad.trim()) {
+                "La unidad de la toma no coincide con la del inventario"
+            }
+
+            // Si el descuento falla, se revierte toda la operación.
+            InventarioRepositorio(baseDeDatos).descontarCantidad(
+                perfilId, tratamiento.medicamentoId, toma.cantidadProgramada
+            )
+            tomaDao.actualizar(toma.copy(
+                estado = "tomada", fechaReal = fechaReal, horaReal = horaReal
+            ))
+        }
+    }
+
+    // Una toma omitida no consume inventario.
+    suspend fun omitirToma(perfilId: Long, tomaId: Long) {
+        baseDeDatos.withTransaction {
+            val (toma, _) = obtenerTomaPendiente(perfilId, tomaId)
+            tomaDao.actualizar(toma.copy(estado = "omitida", fechaReal = null, horaReal = null))
+        }
+    }
+
+    // Comprueba el perfil y el estado. Devuelve la toma junto con su tratamiento.
+    private suspend fun obtenerTomaPendiente(
+        perfilId: Long, tomaId: Long
+    ): Pair<Toma, Tratamiento> {
+        val toma = requireNotNull(tomaDao.buscarPorId(tomaId)) { "La toma no existe" }
+        val horario = requireNotNull(baseDeDatos.horarioDao().buscarPorId(toma.horarioId)) {
+            "El horario no existe"
+        }
+        val tratamiento = requireNotNull(
+            baseDeDatos.tratamientoDao().buscarPorId(horario.tratamientoId)
+        ) { "El tratamiento no existe" }
+        require(tratamiento.perfilId == perfilId) { "La toma no pertenece al perfil" }
+        require(toma.estado == "pendiente") { "La toma ya ha sido registrada" }
+        return Pair(toma, tratamiento)
+    }
+
+    // Comprueba el formato de la hora y que sea una hora válida.
+    private fun validarHoraReal(hora: String) {
+        require(Regex("[0-9]{2}:[0-9]{2}").matches(hora)) {
+            "La hora debe tener formato HH:mm"
+        }
+        try {
+            LocalTime.parse(hora)
+        } catch (error: DateTimeParseException) {
+            throw IllegalArgumentException("La hora no es válida: $hora", error)
+        }
+    }
 
     suspend fun generarParaPeriodo(perfilId: Long, desde: String, hasta: String): Int {
         val inicioPeriodo = validarFecha(desde)
