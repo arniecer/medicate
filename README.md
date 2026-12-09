@@ -14,4 +14,4 @@ Para generar el APK de depuración desde la terminal, ejecuta `./gradlew :app:as
 
 El código Kotlin está en `app/src/main/java/com/medicate/app`. `MainActivity` carga la interfaz de Compose y aplica el tema de `ui/theme`. La pantalla inicial muestra el nombre de la aplicación.
 
-El esqueleto sigue MVVM y reserva `ui/navigation` para las rutas entre pantallas. La responsabilidad de cada paquete y las tecnologías previstas se detallan en [ARQUITECTURA.md](ARQUITECTURA.md).
+El esqueleto sigue MVVM y reserva `ui/navigation` para las rutas entre pantallas. La responsabilidad de cada paquete y las tecnologías previstas se detallan en [ARQUITECTURA.md](docs/ARQUITECTURA.md).
