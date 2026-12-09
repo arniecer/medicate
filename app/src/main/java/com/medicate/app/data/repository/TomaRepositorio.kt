@@ -1,5 +1,7 @@
 package com.medicate.app.data.repository
 
+import com.medicate.app.data.local.relation.TomaConMedicamento
+
 import androidx.room.withTransaction
 import com.medicate.app.data.local.database.AppDatabase
 import com.medicate.app.data.local.entity.Horario
@@ -13,12 +15,15 @@ import kotlinx.coroutines.flow.Flow
 class TomaRepositorio(private val baseDeDatos: AppDatabase) {
     private val tomaDao = baseDeDatos.tomaDao()
 
-    suspend fun buscarPorId(id: Long): Toma? = tomaDao.buscarPorId(id)
+    suspend fun buscarPorId(perfilId: Long, id: Long): Toma? =
+        tomaDao.buscarPorIdYPerfil(perfilId, id)
 
     fun obtenerPorPerfil(perfilId: Long): Flow<List<Toma>> = tomaDao.obtenerPorPerfil(perfilId)
 
-    fun obtenerPorFecha(perfilId: Long, fecha: String): Flow<List<Toma>> =
-        tomaDao.obtenerPorFecha(perfilId, fecha)
+    fun obtenerPorFecha(perfilId: Long, fecha: String): Flow<List<Toma>> {
+        validarFecha(fecha)
+        return tomaDao.obtenerPorFecha(perfilId, fecha)
+    }
 
     fun obtenerPendientes(perfilId: Long): Flow<List<Toma>> = tomaDao.obtenerPendientes(perfilId)
 
@@ -26,8 +31,10 @@ class TomaRepositorio(private val baseDeDatos: AppDatabase) {
 
     fun obtenerHistorial(perfilId: Long): Flow<List<Toma>> = tomaDao.obtenerHistorial(perfilId)
 
-    fun obtenerEntreFechas(perfilId: Long, desde: String, hasta: String): Flow<List<Toma>> =
-        tomaDao.obtenerEntreFechas(perfilId, desde, hasta)
+    fun obtenerEntreFechas(perfilId: Long, desde: String, hasta: String): Flow<List<Toma>> {
+        require(!validarFecha(desde).isAfter(validarFecha(hasta))) { "Intervalo incorrecto" }
+        return tomaDao.obtenerEntreFechas(perfilId, desde, hasta)
+    }
 
     // Registra una toma pendiente y descuenta su cantidad en una sola transacción.
     // La fecha y hora son las reales, no necesariamente las programadas.
@@ -36,34 +43,37 @@ class TomaRepositorio(private val baseDeDatos: AppDatabase) {
         tomaId: Long,
         fechaReal: String,
         horaReal: String
-    ) {
+    ): ResultadoRegistroToma {
         validarFecha(fechaReal)
         validarHoraReal(horaReal)
 
-        baseDeDatos.withTransaction {
+        return baseDeDatos.withTransaction {
             val (toma, tratamiento) = obtenerTomaPendiente(perfilId, tomaId)
 
             require(toma.cantidadProgramada.isFinite() && toma.cantidadProgramada > 0) {
                 "La cantidad de la toma no es válida"
             }
-            val inventario = requireNotNull(
-                baseDeDatos.inventarioDao().buscarPorPerfilYMedicamento(
-                    perfilId, tratamiento.medicamentoId
-                )
-            ) { "No existe inventario para este medicamento" }
-
-            // No se convierten unidades automáticamente (por ejemplo, mg y ml).
-            require(toma.unidad.isNotBlank() && toma.unidad.trim() == inventario.unidad.trim()) {
-                "La unidad de la toma no coincide con la del inventario"
-            }
-
-            // Si el descuento falla, se revierte toda la operación.
-            InventarioRepositorio(baseDeDatos).descontarCantidad(
-                perfilId, tratamiento.medicamentoId, toma.cantidadProgramada
+            require(toma.unidad.isNotBlank()) { "La unidad de la toma no es válida" }
+            val inventario = baseDeDatos.inventarioDao().buscarPorPerfilYMedicamento(
+                perfilId, tratamiento.medicamentoId
             )
+            // Una discrepancia de stock no impide registrar lo que ya ha ocurrido.
+            val discrepancia = when {
+                inventario == null -> DiscrepanciaInventario.SinInventario
+                toma.unidad.trim() != inventario.unidad.trim() -> DiscrepanciaInventario.UnidadesIncompatibles
+                !inventario.cantidadActual.isFinite() || inventario.cantidadActual < toma.cantidadProgramada ->
+                    DiscrepanciaInventario.StockInsuficiente
+                else -> null
+            }
+            if (discrepancia == null) {
+                InventarioRepositorio(baseDeDatos).descontarCantidad(
+                    perfilId, tratamiento.medicamentoId, toma.cantidadProgramada
+                )
+            }
             tomaDao.actualizar(toma.copy(
                 estado = "tomada", fechaReal = fechaReal, horaReal = horaReal
             ))
+            ResultadoRegistroToma(discrepancia)
         }
     }
 
@@ -190,4 +200,13 @@ class TomaRepositorio(private val baseDeDatos: AppDatabase) {
         require(horario.unidad.isNotBlank()) { "La unidad del horario ${horario.id} no puede estar vacía" }
         return dias.toSet()
     }
+    fun obtenerConMedicamento(perfilId: Long): Flow<List<TomaConMedicamento>> =
+        baseDeDatos.tomaDao().obtenerConMedicamento(perfilId)
+    fun obtenerDelDiaConMedicamento(perfilId: Long, fecha: String): Flow<List<TomaConMedicamento>> {
+        validarFecha(fecha)
+        return tomaDao.obtenerDelDiaConMedicamento(perfilId, fecha)
+    }
+
+    fun obtenerHistorialConMedicamento(perfilId: Long): Flow<List<TomaConMedicamento>> =
+        tomaDao.obtenerHistorialConMedicamento(perfilId)
 }

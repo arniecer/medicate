@@ -1,5 +1,7 @@
 package com.medicate.app.data.repository
 
+import com.medicate.app.data.local.relation.InventarioConMedicamento
+
 import androidx.room.withTransaction
 import com.medicate.app.data.local.database.AppDatabase
 import com.medicate.app.data.local.entity.Inventario
@@ -89,4 +91,6 @@ class InventarioRepositorio(private val baseDeDatos: AppDatabase) {
             "La cantidad debe ser finita y mayor que cero"
         }
     }
+    fun obtenerConMedicamento(perfilId: Long): Flow<List<InventarioConMedicamento>> =
+        baseDeDatos.inventarioDao().obtenerConMedicamento(perfilId)
 }

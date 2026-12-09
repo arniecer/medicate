@@ -1,5 +1,7 @@
 package com.medicate.app.data.local.dao
 
+import com.medicate.app.data.local.relation.InventarioConMedicamento
+
 import androidx.room.Dao
 import androidx.room.Delete
 import androidx.room.Insert
@@ -84,4 +86,6 @@ interface InventarioDao {
         """
     )
     suspend fun descontarCantidad(perfilId: Long, medicamentoId: Long, cantidad: Double): Int
+    @Query("SELECT Inventario.*, Medicamento.nombre AS nombreMedicamento FROM Inventario INNER JOIN Medicamento ON Inventario.medicamentoId = Medicamento.id WHERE Inventario.perfilId = :perfilId ORDER BY Inventario.id")
+    fun obtenerConMedicamento(perfilId: Long): Flow<List<InventarioConMedicamento>>
 }

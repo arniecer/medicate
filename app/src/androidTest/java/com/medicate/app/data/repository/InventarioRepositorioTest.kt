@@ -89,7 +89,7 @@ class InventarioRepositorioTest {
     fun registraTomaUnaSolaVez() = runBlocking {
         crearStock()
         tomas.registrarToma(perfilId, tomaId, "2026-12-01", "08:15")
-        val toma = requireNotNull(tomas.buscarPorId(tomaId))
+        val toma = requireNotNull(tomas.buscarPorId(perfilId, tomaId))
         assertEquals("tomada", toma.estado)
         assertEquals("2026-12-01", toma.fechaReal)
         assertEquals("08:15", toma.horaReal)
@@ -100,21 +100,27 @@ class InventarioRepositorioTest {
     }
 
     @Test
-    fun stockInsuficienteNoModificaLaToma() = runBlocking {
+    fun stockInsuficienteRegistraSinDescontar() = runBlocking {
         crearStock(1.0)
-        val anterior = tomas.buscarPorId(tomaId)
-        rechazar { tomas.registrarToma(perfilId, tomaId, "2026-12-01", "08:15") }
-        assertEquals(anterior, tomas.buscarPorId(tomaId))
+        val resultado = tomas.registrarToma(perfilId, tomaId, "2026-12-01", "08:15")
+        assertEquals(DiscrepanciaInventario.StockInsuficiente, resultado.discrepancia)
+        assertEquals("tomada", tomas.buscarPorId(perfilId, tomaId)?.estado)
         assertEquals(1.0, stock(), 0.0)
     }
 
     @Test
-    fun faltaInventarioOUnidadDistintaNoModificaLaToma() = runBlocking {
-        val anterior = tomas.buscarPorId(tomaId)
-        rechazar { tomas.registrarToma(perfilId, tomaId, "2026-12-01", "08:15") }
+    fun sinInventarioRegistraToma() = runBlocking {
+        val resultado = tomas.registrarToma(perfilId, tomaId, "2026-12-01", "08:15")
+        assertEquals(DiscrepanciaInventario.SinInventario, resultado.discrepancia)
+        assertEquals("tomada", tomas.buscarPorId(perfilId, tomaId)?.estado)
+    }
+
+    @Test
+    fun unidadesIncompatiblesRegistraSinDescontar() = runBlocking {
         crearStock(unidad = "ml")
-        rechazar { tomas.registrarToma(perfilId, tomaId, "2026-12-01", "08:15") }
-        assertEquals(anterior, tomas.buscarPorId(tomaId))
+        val resultado = tomas.registrarToma(perfilId, tomaId, "2026-12-01", "08:15")
+        assertEquals(DiscrepanciaInventario.UnidadesIncompatibles, resultado.discrepancia)
+        assertEquals("tomada", tomas.buscarPorId(perfilId, tomaId)?.estado)
         assertEquals(10.0, stock(), 0.0)
     }
 
@@ -122,7 +128,7 @@ class InventarioRepositorioTest {
     fun omitirNoConsumeInventario() = runBlocking {
         crearStock()
         tomas.omitirToma(perfilId, tomaId)
-        val toma = requireNotNull(tomas.buscarPorId(tomaId))
+        val toma = requireNotNull(tomas.buscarPorId(perfilId, tomaId))
         assertEquals("omitida", toma.estado)
         assertNull(toma.fechaReal)
         assertNull(toma.horaReal)
@@ -140,7 +146,7 @@ class InventarioRepositorioTest {
         rechazar { tomas.omitirToma(otroPerfil, tomaId) }
         rechazar { tomas.registrarToma(perfilId, tomaId, "2026-02-30", "08:15") }
         rechazar { tomas.registrarToma(perfilId, tomaId, "2026-12-01", "25:00") }
-        assertEquals("pendiente", tomas.buscarPorId(tomaId)?.estado)
+        assertEquals("pendiente", tomas.buscarPorId(perfilId, tomaId)?.estado)
         assertEquals(10.0, stock(), 0.0)
         assertEquals(20.0, requireNotNull(inventario.buscarPorPerfilYMedicamento(
             otroPerfil, medicamentoId)).cantidadActual, 0.0)
@@ -149,7 +155,7 @@ class InventarioRepositorioTest {
     @Test
     fun siFallaActualizarTomaSeRevierteElDescuento() = runBlocking {
         crearStock()
-        val anterior = tomas.buscarPorId(tomaId)
+        val anterior = tomas.buscarPorId(perfilId, tomaId)
         // Provoca un fallo de escritura después de descontar el stock.
         base.openHelper.writableDatabase.execSQL(
             "CREATE TRIGGER prueba_fallo_toma BEFORE UPDATE ON Toma " +
@@ -159,7 +165,7 @@ class InventarioRepositorioTest {
             tomas.registrarToma(perfilId, tomaId, "2026-12-01", "08:15")
             fail("Se esperaba un error de SQLite")
         } catch (error: android.database.sqlite.SQLiteException) {
-            assertEquals(anterior, tomas.buscarPorId(tomaId))
+            assertEquals(anterior, tomas.buscarPorId(perfilId, tomaId))
             assertEquals(10.0, stock(), 0.0)
         }
     }

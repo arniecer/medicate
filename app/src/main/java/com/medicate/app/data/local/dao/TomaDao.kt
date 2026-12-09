@@ -1,5 +1,7 @@
 package com.medicate.app.data.local.dao
 
+import com.medicate.app.data.local.relation.TomaConMedicamento
+
 import androidx.room.Dao
 import androidx.room.Delete
 import androidx.room.OnConflictStrategy
@@ -119,4 +121,26 @@ interface TomaDao {
         """
     )
     fun obtenerEntreFechas(perfilId: Long, desde: String, hasta: String): Flow<List<Toma>>
+    @Query("SELECT Toma.*, Medicamento.nombre AS nombreMedicamento FROM Toma INNER JOIN Horario ON Toma.horarioId = Horario.id INNER JOIN Tratamiento ON Horario.tratamientoId = Tratamiento.id INNER JOIN Medicamento ON Tratamiento.medicamentoId = Medicamento.id WHERE Tratamiento.perfilId = :perfilId ORDER BY Toma.id")
+    fun obtenerConMedicamento(perfilId: Long): Flow<List<TomaConMedicamento>>
+    @Query("DELETE FROM Toma WHERE horarioId IN (SELECT id FROM Horario WHERE tratamientoId = :tratamientoId) AND estado = 'pendiente' AND (fechaProgramada > :fecha OR (fechaProgramada = :fecha AND horaProgramada > :hora))")
+    suspend fun eliminarPendientesFuturas(tratamientoId: Long, fecha: String, hora: String): Int
+    @Query("SELECT COUNT(*) FROM Toma INNER JOIN Horario ON Toma.horarioId = Horario.id WHERE Horario.tratamientoId = :tratamientoId")
+    suspend fun contarPorTratamiento(tratamientoId: Long): Int
+
+    @Query("DELETE FROM Toma WHERE horarioId = :horarioId AND estado = 'pendiente' AND (fechaProgramada > :fecha OR (fechaProgramada = :fecha AND horaProgramada > :hora))")
+    suspend fun eliminarPendientesDeHorario(horarioId: Long, fecha: String, hora: String): Int
+    @Query("SELECT Toma.*, Medicamento.nombre AS nombreMedicamento FROM Toma INNER JOIN Horario ON Toma.horarioId = Horario.id INNER JOIN Tratamiento ON Horario.tratamientoId = Tratamiento.id INNER JOIN Medicamento ON Tratamiento.medicamentoId = Medicamento.id WHERE Tratamiento.perfilId = :perfilId AND Toma.fechaProgramada = :fecha ORDER BY Toma.horaProgramada, Toma.id")
+    fun obtenerDelDiaConMedicamento(perfilId: Long, fecha: String): Flow<List<TomaConMedicamento>>
+    @Query("SELECT Toma.*, Medicamento.nombre AS nombreMedicamento FROM Toma INNER JOIN Horario ON Toma.horarioId = Horario.id INNER JOIN Tratamiento ON Horario.tratamientoId = Tratamiento.id INNER JOIN Medicamento ON Tratamiento.medicamentoId = Medicamento.id WHERE Tratamiento.perfilId = :perfilId AND Toma.estado IN ('tomada', 'omitida') ORDER BY Toma.fechaProgramada DESC, Toma.horaProgramada DESC")
+    fun obtenerHistorialConMedicamento(perfilId: Long): Flow<List<TomaConMedicamento>>
+
+    // La propiedad de una toma se obtiene a través de su tratamiento.
+    @Query("""
+        SELECT Toma.* FROM Toma
+        INNER JOIN Horario ON Toma.horarioId = Horario.id
+        INNER JOIN Tratamiento ON Horario.tratamientoId = Tratamiento.id
+        WHERE Toma.id = :id AND Tratamiento.perfilId = :perfilId
+    """)
+    suspend fun buscarPorIdYPerfil(perfilId: Long, id: Long): Toma?
 }

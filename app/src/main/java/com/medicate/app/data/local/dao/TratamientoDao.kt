@@ -1,5 +1,9 @@
 package com.medicate.app.data.local.dao
 
+import androidx.room.Transaction
+import com.medicate.app.data.local.relation.TratamientoConHorarios
+import com.medicate.app.data.local.relation.TratamientoConMedicamento
+
 import androidx.room.Dao
 import androidx.room.Delete
 import androidx.room.Insert
@@ -70,4 +74,14 @@ interface TratamientoDao {
         """
     )
     fun obtenerPorMedicamento(medicamentoId: Long): Flow<List<Tratamiento>>
+    @Transaction
+    @Query("SELECT Tratamiento.*, Medicamento.nombre AS nombreMedicamento FROM Tratamiento INNER JOIN Medicamento ON Tratamiento.medicamentoId = Medicamento.id WHERE Tratamiento.perfilId = :perfilId ORDER BY Tratamiento.id")
+    fun obtenerConMedicamento(perfilId: Long): Flow<List<TratamientoConMedicamento>>
+    @Transaction
+    @Query("SELECT * FROM Tratamiento WHERE perfilId = :perfilId ORDER BY fechaInicio, id")
+    fun obtenerConHorarios(perfilId: Long): Flow<List<TratamientoConHorarios>>
+
+    // Limita la búsqueda al perfil seleccionado.
+    @Query("SELECT * FROM Tratamiento WHERE id = :id AND perfilId = :perfilId")
+    suspend fun buscarPorIdYPerfil(perfilId: Long, id: Long): Tratamiento?
 }

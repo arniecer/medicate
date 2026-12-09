@@ -1,5 +1,8 @@
 package com.medicate.app
 
+import com.medicate.app.data.local.database.AppDatabase
+import com.medicate.app.data.repository.AppRepositorio
+
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -15,13 +18,17 @@ import com.medicate.app.ui.navigation.AppNavigation
 import com.medicate.app.ui.theme.MedicateTheme
 
 class MainActivity : ComponentActivity() {
+    lateinit var repositorios: AppRepositorio
+        private set
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        repositorios = AppRepositorio(AppDatabase.obtenerInstancia(applicationContext))
         enableEdgeToEdge()
 
         setContent {
             MedicateTheme {
-                AppNavigation()
+                AppNavigation(repositorios)
             }
         }
     }
