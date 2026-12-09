@@ -1,5 +1,9 @@
 package com.medicate.app.data.repository
 
+import com.medicate.app.data.local.relation.TratamientoConHorarios
+import com.medicate.app.data.local.relation.TratamientoConMedicamento
+import java.time.LocalDateTime
+
 import androidx.room.withTransaction
 import com.medicate.app.data.local.database.AppDatabase
 import com.medicate.app.data.local.entity.Horario
@@ -13,7 +17,8 @@ class TratamientoRepositorio(private val baseDeDatos: AppDatabase) {
     private val tratamientoDao = baseDeDatos.tratamientoDao()
     private val horarioDao = baseDeDatos.horarioDao()
 
-    suspend fun buscarPorId(id: Long): Tratamiento? = tratamientoDao.buscarPorId(id)
+    suspend fun buscarPorId(perfilId: Long, id: Long): Tratamiento? =
+        tratamientoDao.buscarPorIdYPerfil(perfilId, id)
 
     fun obtenerPorPerfil(perfilId: Long): Flow<List<Tratamiento>> =
         tratamientoDao.obtenerPorPerfil(perfilId)
@@ -21,10 +26,11 @@ class TratamientoRepositorio(private val baseDeDatos: AppDatabase) {
     fun obtenerActivos(perfilId: Long): Flow<List<Tratamiento>> =
         tratamientoDao.obtenerActivos(perfilId)
 
-    fun obtenerHorarios(tratamientoId: Long): Flow<List<Horario>> =
-        horarioDao.obtenerPorTratamiento(tratamientoId)
+    fun obtenerHorarios(perfilId: Long, tratamientoId: Long): Flow<List<Horario>> =
+        horarioDao.obtenerPorTratamientoYPerfil(perfilId, tratamientoId)
 
     suspend fun crearConHorarios(tratamiento: Tratamiento, horarios: List<Horario>): Long {
+        require(tratamiento.id == 0L) { "Solo se pueden crear tratamientos nuevos con ID 0" }
         validarTratamiento(tratamiento)
         require(horarios.isNotEmpty()) { "El tratamiento debe tener al menos un horario" }
         horarios.forEach { validarHorario(it) }
@@ -45,7 +51,6 @@ class TratamientoRepositorio(private val baseDeDatos: AppDatabase) {
     }
 
     private fun validarTratamiento(tratamiento: Tratamiento) {
-        require(tratamiento.id == 0L) { "Solo se pueden crear tratamientos nuevos con ID 0" }
         val inicio = validarFecha(tratamiento.fechaInicio)
         tratamiento.fechaFin?.let { fechaFin ->
             require(!validarFecha(fechaFin).isBefore(inicio)) {
@@ -83,5 +88,82 @@ class TratamientoRepositorio(private val baseDeDatos: AppDatabase) {
             "La cantidad por toma debe ser finita y mayor que cero"
         }
         require(horario.unidad.isNotBlank()) { "La unidad no puede estar vacía" }
+    }
+    fun obtenerConMedicamento(perfilId: Long): Flow<List<TratamientoConMedicamento>> =
+        baseDeDatos.tratamientoDao().obtenerConMedicamento(perfilId)
+    fun obtenerInactivos(perfilId: Long): Flow<List<Tratamiento>> = tratamientoDao.obtenerInactivos(perfilId)
+
+    fun obtenerHistorial(perfilId: Long): Flow<List<Tratamiento>> = tratamientoDao.obtenerPorPerfil(perfilId)
+
+    fun obtenerConHorarios(perfilId: Long): Flow<List<TratamientoConHorarios>> =
+        tratamientoDao.obtenerConHorarios(perfilId)
+
+    // Conserva la identidad del tratamiento para no reinterpretar su historial.
+    suspend fun actualizar(perfilId: Long, tratamiento: Tratamiento) = baseDeDatos.withTransaction {
+        val anterior = obtenerPropio(perfilId, tratamiento.id)
+        require(tratamiento.perfilId == anterior.perfilId && tratamiento.medicamentoId == anterior.medicamentoId) {
+            "No se puede cambiar el perfil ni el medicamento de un tratamiento"
+        }
+        require(tratamiento.activo == anterior.activo) { "Utiliza finalizar para cerrar el tratamiento" }
+        validarTratamiento(tratamiento)
+        val cambianFechas = tratamiento.fechaInicio != anterior.fechaInicio || tratamiento.fechaFin != anterior.fechaFin
+        if (cambianFechas) {
+            require(baseDeDatos.tomaDao().contarPorTratamiento(tratamiento.id) == 0) {
+                "No se pueden cambiar las fechas de un tratamiento con tomas"
+            }
+        }
+        tratamientoDao.actualizar(tratamiento)
+    }
+
+    private suspend fun obtenerPropio(perfilId: Long, id: Long): Tratamiento {
+        val tratamiento = requireNotNull(tratamientoDao.buscarPorId(id)) { "El tratamiento no existe" }
+        require(tratamiento.perfilId == perfilId) { "El tratamiento no pertenece al perfil" }
+        return tratamiento
+    }
+
+    // Elimina solo pendientes futuras; el historial y sus horarios permanecen.
+    suspend fun finalizar(perfilId: Long, tratamientoId: Long) = baseDeDatos.withTransaction {
+        val tratamiento = obtenerPropio(perfilId, tratamientoId)
+        if (tratamiento.activo) {
+            val ahora = LocalDateTime.now()
+            require(!validarFecha(tratamiento.fechaInicio).isAfter(ahora.toLocalDate())) { "El tratamiento todavía no ha empezado" }
+            val fin = minOf(tratamiento.fechaFin ?: ahora.toLocalDate().toString(), ahora.toLocalDate().toString())
+            tratamientoDao.actualizar(tratamiento.copy(activo = false, fechaFin = fin))
+            for (horario in horarioDao.obtenerActivosParaGenerar(tratamientoId)) {
+                horarioDao.actualizar(horario.copy(activo = false))
+            }
+            baseDeDatos.tomaDao().eliminarPendientesFuturas(tratamientoId, ahora.toLocalDate().toString(), ahora.toLocalTime().toString().take(5))
+        }
+    }
+    // Antes de generar tomas es seguro ajustar la pauta sin versionarla.
+    suspend fun modificarHorario(perfilId: Long, horario: Horario) = baseDeDatos.withTransaction {
+        obtenerPropio(perfilId, horario.tratamientoId)
+        val anterior = requireNotNull(horarioDao.buscarPorId(horario.id)) { "El horario no existe" }
+        require(anterior.tratamientoId == horario.tratamientoId) { "No se puede mover el horario a otro tratamiento" }
+        require(baseDeDatos.tomaDao().contarPorTratamiento(horario.tratamientoId) == 0) {
+            "Modificar una pauta con tomas requiere fechas de vigencia; operación no disponible"
+        }
+        validarHorario(horario)
+        horarioDao.actualizar(horario)
+    }
+
+    suspend fun agregarHorario(perfilId: Long, horario: Horario): Long = baseDeDatos.withTransaction {
+        val tratamiento = obtenerPropio(perfilId, horario.tratamientoId)
+        require(tratamiento.activo) { "El tratamiento está inactivo" }
+        require(horario.id == 0L) { "El horario debe ser nuevo" }
+        require(baseDeDatos.tomaDao().contarPorTratamiento(horario.tratamientoId) == 0) {
+            "Añadir una pauta con tomas requiere fechas de vigencia; operación no disponible"
+        }
+        validarHorario(horario)
+        horarioDao.insertar(horario)
+    }
+
+    suspend fun desactivarHorario(perfilId: Long, horarioId: Long) = baseDeDatos.withTransaction {
+        val horario = requireNotNull(horarioDao.buscarPorId(horarioId)) { "El horario no existe" }
+        obtenerPropio(perfilId, horario.tratamientoId)
+        horarioDao.actualizar(horario.copy(activo = false))
+        val ahora = LocalDateTime.now()
+        baseDeDatos.tomaDao().eliminarPendientesDeHorario(horarioId, ahora.toLocalDate().toString(), ahora.toLocalTime().toString().take(5))
+        Unit
     }
 }

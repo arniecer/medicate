@@ -58,7 +58,7 @@ class TomaRepositorioTest {
         val tomas = repositorio.obtenerPorPerfil(perfil).first()
         assertEquals(listOf("2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04", "2026-12-05"), tomas.map { it.fechaProgramada })
         assertTrue(tomas.all { it.estado == "pendiente" && it.fechaReal == null && it.horaReal == null && it.cantidadProgramada == 1.0 && it.unidad == "comprimido" })
-        assertEquals(tomas.first(), repositorio.buscarPorId(tomas.first().id))
+        assertEquals(tomas.first(), repositorio.buscarPorId(tratamiento.perfilId, tomas.first().id))
         assertEquals(5, repositorio.obtenerPendientes(perfil).first().size)
         assertEquals(1, repositorio.obtenerPorFecha(perfil, "2026-12-02").first().size)
         assertEquals(2, repositorio.obtenerEntreFechas(perfil, "2026-12-02", "2026-12-03").first().size)
@@ -104,7 +104,7 @@ class TomaRepositorioTest {
             estado = "tomada", cantidadProgramada = 2.0, fechaReal = "2026-12-01", horaReal = "08:15")
         base.tomaDao().actualizar(tomada)
         assertEquals(0, repositorio.generarParaPeriodo(perfil, "2026-12-01", "2026-12-01"))
-        assertEquals(tomada, repositorio.buscarPorId(tomada.id))
+        assertEquals(tomada, repositorio.buscarPorId(tratamiento.perfilId, tomada.id))
         assertEquals(listOf(tomada), repositorio.obtenerRealizadas(perfil).first())
         assertEquals(listOf(tomada), repositorio.obtenerHistorial(perfil).first())
     }

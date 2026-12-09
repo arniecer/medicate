@@ -34,3 +34,17 @@ El proyecto ya usa Kotlin, Jetpack Compose y Material 3. Para el desarrollo post
 - Extraer un composable a `ui/components/` cuando se reutilice en varias pantallas.
 - Mantener en el ViewModel la lógica de pantalla, en el repositorio el acceso compartido a datos y en el DAO las consultas de Room.
 - Pasar las dependencias por constructor al implementar las clases. Mantener clases concretas y añadir abstracciones solo cuando resuelvan una necesidad real.
+
+## Capa de datos implementada
+
+Room, KSP, Flow y los repositorios concretos ya están integrados. `data/local/relation`
+contiene resultados relacionados sin crear tablas adicionales. `AppRepositorio` reúne
+los seis repositorios sobre el Singleton y MainActivity lo inicializa fuera de Compose
+y lo pasa por parámetro a `AppNavigation(appRepositorio)`. Los futuros ViewModels
+reciben el repositorio concreto por constructor. Las consultas de tratamientos,
+tomas y horarios reciben el ID del perfil seleccionado.
+`PerfilesViewModel` ofrece un ejemplo de inyección por constructor.
+
+La guía de uso y las limitaciones de edición de pautas están en
+[GUIA_CAPA_DATOS.md](docs/GUIA_CAPA_DATOS.md). El perfil 1 de navegación sigue siendo
+un marcador visual: debe sustituirse por el perfil seleccionado antes de conectar escrituras.

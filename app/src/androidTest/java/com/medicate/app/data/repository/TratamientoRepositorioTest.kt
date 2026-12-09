@@ -58,8 +58,8 @@ class TratamientoRepositorioTest {
     fun guardaDosHorariosConElIdGenerado() = runBlocking {
         val id = repositorio.crearConHorarios(tratamiento, listOf(horario(), horario("20:00")))
         assertTrue(id > 0)
-        assertEquals(tratamiento.copy(id = id), repositorio.buscarPorId(id))
-        val horarios = repositorio.obtenerHorarios(id).first()
+        assertEquals(tratamiento.copy(id = id), repositorio.buscarPorId(tratamiento.perfilId, id))
+        val horarios = repositorio.obtenerHorarios(tratamiento.perfilId, id).first()
         assertEquals(2, horarios.size)
         assertEquals(listOf("08:00", "20:00"), horarios.map { it.hora })
         assertTrue(horarios.all { it.tratamientoId == id && it.id > 0 && it.id != 999L })
@@ -153,7 +153,7 @@ class TratamientoRepositorioTest {
             fail("Se esperaba un error de clave foránea")
         } catch (error: SQLiteConstraintException) {
             assertEquals(medicamento, medicamentos.buscarPorId(medicamento.id))
-            assertNotNull(repositorio.buscarPorId(id))
+            assertNotNull(repositorio.buscarPorId(tratamiento.perfilId, id))
         }
     }
 

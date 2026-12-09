@@ -1,5 +1,7 @@
 package com.medicate.app.data.local.dao
 
+import com.medicate.app.data.local.relation.RenovacionConMedicamento
+
 import androidx.room.Dao
 import androidx.room.Delete
 import androidx.room.Insert
@@ -87,4 +89,6 @@ interface RenovacionDao {
     // Marca la renovación como completada y devuelve las filas actualizadas.
     @Query("UPDATE Renovacion SET completada = 1 WHERE id = :id")
     suspend fun marcarComoCompletada(id: Long): Int
+    @Query("SELECT Renovacion.*, Medicamento.nombre AS nombreMedicamento FROM Renovacion INNER JOIN Tratamiento ON Renovacion.tratamientoId = Tratamiento.id INNER JOIN Medicamento ON Tratamiento.medicamentoId = Medicamento.id WHERE Tratamiento.perfilId = :perfilId ORDER BY Renovacion.id")
+    fun obtenerConMedicamento(perfilId: Long): Flow<List<RenovacionConMedicamento>>
 }

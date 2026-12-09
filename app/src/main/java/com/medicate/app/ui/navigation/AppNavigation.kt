@@ -23,6 +23,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.medicate.app.data.repository.AppRepositorio
 import com.medicate.app.R
 import com.medicate.app.ui.components.PlaceholderScreen
 import com.medicate.app.ui.screens.inicio.HomeRoute
@@ -47,7 +48,8 @@ private val profileArgs = listOf(
 )
 
 @Composable
-fun AppNavigation() {
+// Los destinos reciben desde aquí los repositorios para sus futuros ViewModels.
+fun AppNavigation(appRepositorio: AppRepositorio) {
     val nav = rememberNavController()
     val backStackEntry by nav.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route

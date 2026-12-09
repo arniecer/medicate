@@ -51,4 +51,13 @@ interface HorarioDao {
         """
     )
     fun obtenerPorPerfil(perfilId: Long): Flow<List<Horario>>
+
+    // Evita consultar horarios de un tratamiento de otro perfil.
+    @Query("""
+        SELECT Horario.* FROM Horario
+        INNER JOIN Tratamiento ON Horario.tratamientoId = Tratamiento.id
+        WHERE Horario.tratamientoId = :tratamientoId AND Tratamiento.perfilId = :perfilId
+        ORDER BY Horario.hora, Horario.id
+    """)
+    fun obtenerPorTratamientoYPerfil(perfilId: Long, tratamientoId: Long): Flow<List<Horario>>
 }
