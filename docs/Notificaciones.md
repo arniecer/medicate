@@ -34,6 +34,9 @@ El sistema está diseñado para programar avisos exactos en el futuro sin depend
 * **`NotificationPermissionHelper.kt`**
   * **Rol:** Utilidad de comprobación de permisos.
   * **Responsabilidad:** Evalúa si el permiso `POST_NOTIFICATIONS` está concedido en Android 13+ (API 33+), devolviendo `true` automáticamente en versiones anteriores.
+* **`ExactAlarmPermissionHelper.kt`**
+  * **Rol:** Utilidad de acceso especial a alarmas exactas.
+  * **Responsabilidad:** Comprueba con `AlarmManager.canScheduleExactAlarms()` si la app puede programar alarmas exactas en Android 12+ (API 31+) y abre los ajustes del sistema mediante `Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM` cuando el usuario debe concederlo.
 
 ### Componentes Auxiliares / Prescindibles
 * **`MedicationReminderExample.kt`** *(Solo pruebas)*
@@ -56,6 +59,8 @@ MedicationReminderApi.scheduleNotification(
     requestCode = intakeId.toInt()
 )
 ```
+
+`scheduleNotification` devuelve `true` si la alarma se programó como exacta y `false` si se usó el respaldo inexacto. Ese resultado permite a la capa de presentación saber si debe solicitar el acceso especial y volver a programar el recordatorio.
 
 > **Nota sobre `requestCode`:** Se recomienda utilizar el identificador único del registro de la toma o del horario en la base de datos (Room). Si se programa una alarma con un `requestCode` ya existente, el sistema sobrescribirá la alarma anterior automáticamente.
 
@@ -108,6 +113,19 @@ Para que el sistema operativo entregue las alarmas y permita mostrar notificacio
         android:exported="false" />
 </application>
 ```
+
+### Acceso a alarmas exactas en tiempo de ejecución
+
+Declarar `SCHEDULE_EXACT_ALARM` no garantiza que el acceso esté concedido. Desde Android 14 (API 34), las apps nuevas que apuntan a SDK 33 o superior lo reciben denegado por defecto. Antes de programar un recordatorio, la pantalla que lo solicite debe comprobar y pedir el acceso:
+
+```kotlin
+if (!ExactAlarmPermissionHelper.hasExactAlarmPermission(context)) {
+    ExactAlarmPermissionHelper.requestExactAlarmPermission(context)
+    return
+}
+```
+
+`requestExactAlarmPermission` abre los ajustes del sistema. Al volver a la app hay que comprobar de nuevo `hasExactAlarmPermission`, ya que el resultado no se devuelve mediante callback. Si el usuario no concede el acceso, `MedicationAlarmScheduler` continúa funcionando con alarmas inexactas mediante `setAndAllowWhileIdle()`.
 
 ---
 

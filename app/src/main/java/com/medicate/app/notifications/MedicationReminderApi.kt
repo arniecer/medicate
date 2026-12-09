@@ -9,6 +9,7 @@ object MedicationReminderApi {
     // Programa una notificación local para el instante indicado (triggerAtMillis en milisegundos).
     // Si se reutiliza el mismo requestCode, se sobrescribe una alarma previa con ese código.
     // notificationId identifica la notificación en la bandeja y por defecto coincide con requestCode.
+    // Devuelve true si la alarma es exacta; false si se usó el respaldo inexacto.
     fun scheduleNotification(
         context: Context,
         title: String,
@@ -16,10 +17,10 @@ object MedicationReminderApi {
         triggerAtMillis: Long,
         requestCode: Int,
         notificationId: Int = requestCode
-    ) {
+    ): Boolean {
         // Usa applicationContext para evitar retener referencias ligadas a ciclos de vida cortos.
         val scheduler = MedicationAlarmScheduler(context.applicationContext)
-        scheduler.scheduleReminder(
+        return scheduler.scheduleReminder(
             requestCode = requestCode,
             triggerAtMillis = triggerAtMillis,
             title = title,

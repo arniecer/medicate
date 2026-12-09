@@ -4,7 +4,6 @@ import android.app.AlarmManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
-import android.os.Build
 
 /**
  * Encapsula la programación y cancelación de alarmas locales para recordatorios de medicación
@@ -31,6 +30,7 @@ class MedicationAlarmScheduler(
      * @param message Cuerpo del mensaje de la notificación.
      * @param notificationId Identificador de la notificación en la bandeja del sistema.
      * @param channelId Canal de notificación al que se asociará el aviso.
+     * @return `true` si la alarma se programó como exacta; `false` si se usó el respaldo inexacto.
      */
     fun scheduleReminder(
         requestCode: Int,
@@ -39,7 +39,7 @@ class MedicationAlarmScheduler(
         message: String,
         notificationId: Int = requestCode,
         channelId: String = MedicationNotificationHelper.DEFAULT_CHANNEL_ID
-    ) {
+    ): Boolean {
         val pendingIntent = buildPendingIntent(
             requestCode = requestCode,
             title = title,
@@ -48,8 +48,10 @@ class MedicationAlarmScheduler(
             channelId = channelId
         )
 
-        // En Android 12+ (API 31) se requiere permiso para alarmas exactas y comprobar su disponibilidad.
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && alarmManager.canScheduleExactAlarms()) {
+        // En Android 12+ (API 31) se requiere acceso especial a alarmas exactas.
+        val usaAlarmaExacta = ExactAlarmPermissionHelper.hasExactAlarmPermission(context)
+
+        if (usaAlarmaExacta) {
             // RTC_WAKEUP usa el reloj del sistema y despierta el dispositivo si está en reposo.
             alarmManager.setExactAndAllowWhileIdle(
                 AlarmManager.RTC_WAKEUP,
@@ -64,6 +66,8 @@ class MedicationAlarmScheduler(
                 pendingIntent
             )
         }
+
+        return usaAlarmaExacta
     }
 
     /**
