@@ -26,6 +26,7 @@ import androidx.navigation.navArgument
 import com.medicate.app.R
 import com.medicate.app.ui.components.PlaceholderScreen
 import com.medicate.app.ui.screens.inicio.HomeRoute
+import com.medicate.app.ui.screens.historial.CalendarRoute
 
 private class Tab(
     val route: String,
@@ -89,12 +90,14 @@ fun AppNavigation() {
                     }
                 )
             }
-            composable(Routes.HOME, arguments = profileArgs){ entry ->
+
+            composable(Routes.HOME, arguments = profileArgs) { entry ->
                 val profileId = requireNotNull(entry.arguments).getLong(Routes.PROFILE_ID)
                 HomeRoute(profileId)
             }
-            composable(Routes.CALENDAR, arguments = profileArgs){
-                PlaceholderScreen("Calendario")
+            composable(Routes.CALENDAR, arguments = profileArgs) { entry ->
+                val profileId = requireNotNull(entry.arguments).getLong(Routes.PROFILE_ID)
+                CalendarRoute(profileId)
             }
             composable(Routes.INVENTORY, arguments = profileArgs){
                 PlaceholderScreen("Inventario")
