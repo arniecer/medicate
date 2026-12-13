@@ -30,16 +30,22 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.medicate.app.ui.components.DoseCard
+import com.medicate.app.ui.screens.inicio.DoseUi
 import com.medicate.app.ui.theme.MedicateTheme
 import java.time.DayOfWeek
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.YearMonth
+import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 
 @Composable
 fun CalendarScreen(
     month: YearMonth,
     doseCounts: Map<LocalDate, Int>,
+    selectedDay: LocalDate?,
+    selectedDoses: List<DoseUi>,
     onPreviousMonth: () -> Unit,
     onNextMonth: () -> Unit,
     onDayClick: (LocalDate) -> Unit
@@ -102,12 +108,36 @@ fun CalendarScreen(
                             date = date,
                             count = date?.let { doseCounts[it] } ?: 0,
                             isToday = date == today,
+                            isSelected = date != null && date == selectedDay,
                             onClick = { date?.let(onDayClick) }
                         )
                     }
-                    // Rellena la última semana hasta 7 huecos
                     repeat(7 - week.size) {
                         Spacer(Modifier.weight(1f))
+                    }
+                }
+            }
+        }
+
+        // Panel con las tomas del día abierto
+        if (selectedDay != null) {
+            Spacer(Modifier.height(16.dp))
+            Text(
+                text = selectedDay.format(DateTimeFormatter.ofPattern("EEEE d 'de' MMMM", locale))
+                    .replaceFirstChar { it.uppercase() },
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold
+            )
+            Spacer(Modifier.height(8.dp))
+            if (selectedDoses.isEmpty()) {
+                Text(
+                    "No hay tomas este día",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            } else {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    selectedDoses.forEach { dose ->
+                        DoseCard(dose, onToggle = null)
                     }
                 }
             }
@@ -120,6 +150,7 @@ private fun RowScope.DayCell(
     date: LocalDate?,
     count: Int,
     isToday: Boolean,
+    isSelected: Boolean,
     onClick: () -> Unit
 ) {
     if (date == null) {
@@ -130,10 +161,12 @@ private fun RowScope.DayCell(
         onClick = onClick,
         modifier = Modifier.weight(1f).height(64.dp),
         shape = MaterialTheme.shapes.small,
-        color = MaterialTheme.colorScheme.surface,
+        color = if (isSelected) MaterialTheme.colorScheme.surfaceVariant
+        else MaterialTheme.colorScheme.surface,
         border = BorderStroke(
-            width = if (isToday) 2.dp else 1.dp,
-            color = if (isToday) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
+            width = if (isToday || isSelected) 2.dp else 1.dp,
+            color = if (isToday || isSelected) MaterialTheme.colorScheme.primary
+            else MaterialTheme.colorScheme.outline
         )
     ) {
         Column(
@@ -146,7 +179,6 @@ private fun RowScope.DayCell(
                 fontWeight = if (isToday) FontWeight.Bold else FontWeight.Normal
             )
             Spacer(Modifier.height(4.dp))
-            // Una rayita por toma (máximo 3)
             repeat(minOf(count, 3)) {
                 Box(
                     modifier = Modifier
@@ -170,6 +202,10 @@ private fun CalendarPreview() {
             doseCounts = (1..month.lengthOfMonth())
                 .associate { month.atDay(it) to (it % 4) }
                 .filterValues { it > 0 },
+            selectedDay = LocalDate.now(),
+            selectedDoses = listOf(
+                DoseUi(1, LocalTime.of(8, 0), "Metformina 850 mg", "1 comprimido · desayuno", true)
+            ),
             onPreviousMonth = {},
             onNextMonth = {},
             onDayClick = {}

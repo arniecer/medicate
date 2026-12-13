@@ -101,7 +101,7 @@ fun AppNavigation(appRepositorio: AppRepositorio) {
                 val profileId = requireNotNull(entry.arguments).getLong(Routes.PROFILE_ID)
                 CalendarRoute(profileId)
             }
-            composable(Routes.INVENTORY, arguments = profileArgs){
+            composable(Routes.INVENTORY, arguments = profileArgs) { entry ->
                 PlaceholderScreen("Inventario")
             }
             composable(Routes.ALERTS, arguments = profileArgs){
