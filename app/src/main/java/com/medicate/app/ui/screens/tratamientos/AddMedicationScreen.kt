@@ -51,7 +51,9 @@ data class NewMedication(
     val times: List<String>,
     val days: Set<Int>,
     val prescriptionUntil: String?,
-    val renewalReminder: Boolean
+    val renewalReminder: Boolean,
+    val minimum: String = "0",
+    val instructions: String = ""
 )
 
 private val dayLabels = listOf("L", "M", "X", "J", "V", "S", "D")
@@ -61,15 +63,23 @@ private fun formatDate(iso: String): String =
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-fun AddMedicationScreen(onSave: (NewMedication) -> Unit) {
-    var name by rememberSaveable { mutableStateOf("") }
-    var dose by rememberSaveable { mutableStateOf("") }
-    var quantity by rememberSaveable { mutableStateOf("") }
-    var times by rememberSaveable { mutableStateOf(listOf<String>()) }
-    var days by rememberSaveable { mutableStateOf(setOf<Int>()) }
+fun AddMedicationScreen(
+    onSave: (NewMedication) -> Unit,
+    initial: NewMedication = NewMedication("", "", "", emptyList(), emptySet(), null, false),
+    editing: Boolean = false,
+    saving: Boolean = false,
+    pautaEditable: Boolean = true
+) {
+    var name by rememberSaveable(initial) { mutableStateOf(initial.name) }
+    var dose by rememberSaveable(initial) { mutableStateOf(initial.dose) }
+    var quantity by rememberSaveable(initial) { mutableStateOf(initial.quantity) }
+    var times by rememberSaveable(initial) { mutableStateOf(initial.times) }
+    var days by rememberSaveable(initial) { mutableStateOf(initial.days) }
     var showTimePicker by rememberSaveable { mutableStateOf(false) }
-    var prescriptionUntil by rememberSaveable { mutableStateOf<String?>(null) }
-    var renewalReminder by rememberSaveable { mutableStateOf(false) }
+    var prescriptionUntil by rememberSaveable(initial) { mutableStateOf(initial.prescriptionUntil) }
+    var renewalReminder by rememberSaveable(initial) { mutableStateOf(initial.renewalReminder) }
+    var minimum by rememberSaveable(initial) { mutableStateOf(initial.minimum) }
+    var instructions by rememberSaveable(initial) { mutableStateOf(initial.instructions) }
     var showDatePicker by rememberSaveable { mutableStateOf(false) }
 
     Column(
@@ -79,7 +89,7 @@ fun AddMedicationScreen(onSave: (NewMedication) -> Unit) {
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text("Añadir medicamento")
+        Text(if (editing) "Editar medicamento" else "Añadir medicamento")
 
         OutlinedTextField(
             value = name,
@@ -92,6 +102,7 @@ fun AddMedicationScreen(onSave: (NewMedication) -> Unit) {
 
         OutlinedTextField(
             value = dose,
+            enabled = pautaEditable,
             onValueChange = { dose = it },
             label = { Text("Dosis") },
             placeholder = { Text("Ej. 1 comprimido (10 mg)") },
@@ -116,12 +127,12 @@ fun AddMedicationScreen(onSave: (NewMedication) -> Unit) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             times.forEach { time ->
                 AssistChip(
-                    onClick = { times = times - time },
+                    onClick = { if (pautaEditable) times = times - time },
                     label = { Text("$time  ✕") }
                 )
             }
         }
-        OutlinedButton(onClick = { showTimePicker = true }) {
+        OutlinedButton(onClick = { showTimePicker = true }, enabled = pautaEditable) {
             Text("+ Añadir")
         }
 
@@ -131,12 +142,20 @@ fun AddMedicationScreen(onSave: (NewMedication) -> Unit) {
                 val day = index + 1
                 FilterChip(
                     selected = day in days,
+                    enabled = pautaEditable,
                     onClick = { days = if (day in days) days - day else days + day },
                     label = { Text(label) }
                 )
             }
         }
 
+        if (!pautaEditable) Text("La pauta está bloqueada para conservar el historial de tomas.")
+        if (editing) {
+            OutlinedTextField(value = minimum, onValueChange = { minimum = it }, label = { Text("Stock mínimo") },
+                singleLine = true, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(value = instructions, onValueChange = { instructions = it }, label = { Text("Indicaciones y notas") },
+                modifier = Modifier.fillMaxWidth())
+        }
         Text("Receta hasta")
         OutlinedButton(onClick = { showDatePicker = true }) {
             Text(prescriptionUntil?.let { formatDate(it) } ?: "Elegir fecha")
@@ -159,11 +178,11 @@ fun AddMedicationScreen(onSave: (NewMedication) -> Unit) {
                         times = times,
                         days = days,
                         prescriptionUntil = prescriptionUntil,
-                        renewalReminder = renewalReminder
+                        renewalReminder = renewalReminder, minimum = minimum.trim(), instructions = instructions.trim()
                     )
                 )
             },
-            enabled = name.isNotBlank(),
+            enabled = name.isNotBlank() && !saving,
             modifier = Modifier.fillMaxWidth()
         ) {
             Text("Guardar medicamento")

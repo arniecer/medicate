@@ -48,7 +48,8 @@ fun CalendarScreen(
     selectedDoses: List<DoseUi>,
     onPreviousMonth: () -> Unit,
     onNextMonth: () -> Unit,
-    onDayClick: (LocalDate) -> Unit
+    onDayClick: (LocalDate) -> Unit,
+    loading: Boolean = false
 ) {
     val locale = LocalConfiguration.current.locales.get(0)
     val monthName = month.month.getDisplayName(TextStyle.FULL, locale)
@@ -129,7 +130,7 @@ fun CalendarScreen(
                 fontWeight = FontWeight.Bold
             )
             Spacer(Modifier.height(8.dp))
-            if (selectedDoses.isEmpty()) {
+            if (selectedDoses.isEmpty() && !loading) {
                 Text(
                     "No hay tomas este día",
                     color = MaterialTheme.colorScheme.onSurfaceVariant

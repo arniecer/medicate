@@ -13,4 +13,11 @@ object Routes {
     fun calendar(profileId: Long) = "calendar/$profileId"
     fun inventory(profileId: Long) = "inventory/$profileId"
     fun alerts(profileId: Long) = "alerts/$profileId"
+
+    const val MEDICATION_ID = "medicationId"
+    const val TREATMENT_ID = "treatmentId"
+    const val DETAIL = "detail/{$PROFILE_ID}/{$MEDICATION_ID}"
+    const val FORM = "medication/{$PROFILE_ID}/{$MEDICATION_ID}/{$TREATMENT_ID}"
+    fun detail(profileId: Long, medicationId: Long) = "detail/$profileId/$medicationId"
+    fun form(profileId: Long, medicationId: Long = 0, treatmentId: Long = 0) = "medication/$profileId/$medicationId/$treatmentId"
 }

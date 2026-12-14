@@ -28,4 +28,8 @@ class MedicamentoRepositorio(private val medicamentoDao: MedicamentoDao) {
         require(nombreLimpio.isNotEmpty()) { "El nombre del medicamento no puede estar vacío" }
         return medicamento.copy(nombre = nombreLimpio)
     }
+
+    fun observarPorPerfil(perfilId: Long, id: Long): Flow<Medicamento?> =
+        medicamentoDao.observarPorPerfil(perfilId, id)
+
 }

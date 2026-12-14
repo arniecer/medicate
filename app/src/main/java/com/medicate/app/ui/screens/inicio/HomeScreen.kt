@@ -39,7 +39,9 @@ fun HomeScreen(
     doses: List<DoseUi>,
     onDayChange: (LocalDate) -> Unit,
     onToggleDose: (Long) -> Unit,
-    onSettings: () -> Unit
+    onSettings: () -> Unit,
+    loading: Boolean = false,
+    saving: Boolean = false
 ) {
     val takenCount = doses.count() { it.taken }
     val locale = LocalConfiguration.current.locales.get(0)
@@ -87,7 +89,7 @@ fun HomeScreen(
         )
         Spacer(Modifier.height(12.dp))
 
-        if (doses.isEmpty()) {
+        if (doses.isEmpty() && !loading) {
             Text(
                 "No hay tomas para este día",
                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -95,7 +97,7 @@ fun HomeScreen(
         }
         LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             items(doses, key = { it.id }) { dose ->
-                DoseCard(dose, onToggle = { onToggleDose(dose.id) })
+                DoseCard(dose, enabled = !saving && dose.estado == "pendiente", onToggle = { onToggleDose(dose.id) })
             }
         }
     }
@@ -138,7 +140,7 @@ private fun WeekStrip(selectedDay: LocalDate, onDayChange: (LocalDate) -> Unit){
 }
 
 @Composable
-private fun DoseCard(dose: DoseUi, onToggle: () -> Unit){
+private fun DoseCard(dose: DoseUi, enabled: Boolean, onToggle: () -> Unit){
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
@@ -155,12 +157,12 @@ private fun DoseCard(dose: DoseUi, onToggle: () -> Unit){
             Spacer(Modifier.width(16.dp))
             Column(Modifier.weight(1f)) {
                 Text(
-                    dose.detail,
+                    "${dose.medicationName} · ${dose.detail}" + if (dose.estado == "omitida") " · Omitida" else "",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            Checkbox(checked = dose.taken, onCheckedChange = { onToggle() })
+            Checkbox(checked = dose.taken, enabled = enabled, onCheckedChange = { onToggle() })
         }
     }
 }

@@ -32,12 +32,14 @@ enum class NoticeType(val label: String){
 }
 
 data class NoticeItem(
-    val id: Int,
+    val id: Long,
     val type: NoticeType,
     val title: String,
     val detail: String,
     val daysLeft: Int?,
-    val resolved: Boolean
+    val resolved: Boolean,
+    val medicamentoId: Long? = null,
+    val diasAntelacion: Int = 3
 )
 
 private enum class NoticeFilter(val label: String){
@@ -49,7 +51,9 @@ private enum class NoticeFilter(val label: String){
 @Composable
 fun RenewalsScreen(
     notices: List<NoticeItem>,
-    onResolve: (Int) -> Unit
+    onResolve: (NoticeItem) -> Unit,
+    saving: Boolean = false,
+    loading: Boolean = false
 ){
     var filter by rememberSaveable { mutableStateOf(NoticeFilter.ALL) }
 
@@ -84,18 +88,18 @@ fun RenewalsScreen(
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             item { Text("Pendientes", style = MaterialTheme.typography.titleMedium)}
-            if(pending.isEmpty()){
+            if(pending.isEmpty() && !loading){
                 item { Text("No hay avisos pendientes") }
             }
-            items(pending, key = { it.id }){ notice ->
-                NoticeRow(notice = notice, onResolve = {onResolve(notice.id)})
+            items(pending, key = { "${it.type}-${it.id}" }){ notice ->
+                NoticeRow(notice = notice, enabled = !saving, onResolve = {onResolve(notice)})
             }
         }
     }
 }
 
 @Composable
-private fun NoticeRow(notice: NoticeItem, onResolve: () -> Unit){
+private fun NoticeRow(notice: NoticeItem, enabled: Boolean, onResolve: () -> Unit){
     OutlinedCard(modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier.padding(12.dp),
@@ -116,7 +120,7 @@ private fun NoticeRow(notice: NoticeItem, onResolve: () -> Unit){
                     Text(
                         daysText(notice.daysLeft),
                         style = MaterialTheme.typography.labelMedium,
-                        color = if (notice.daysLeft <= 3){
+                        color = if (notice.daysLeft <= notice.diasAntelacion){
                             MaterialTheme.colorScheme.error
                         }else{
                             MaterialTheme.colorScheme.onSurfaceVariant
@@ -127,7 +131,7 @@ private fun NoticeRow(notice: NoticeItem, onResolve: () -> Unit){
             Checkbox(
                 checked = notice.resolved,
                 onCheckedChange = { if (it) onResolve() },
-                enabled = !notice.resolved
+                enabled = !notice.resolved && enabled
             )
         }
     }
@@ -156,8 +160,8 @@ private fun RenewalsScreenPreview() {
         }
         RenewalsScreen(
             notices = notices,
-            onResolve = { id ->
-                notices = notices.map { if (it.id == id) it.copy(resolved = true) else it }
+            onResolve = { selected ->
+                notices = notices.map { if (it.id == selected.id && it.type == selected.type) it.copy(resolved = true) else it }
             }
         )
     }

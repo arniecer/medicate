@@ -28,8 +28,10 @@ data class MedicationDetail(
     val dose: String,
     val times: List<String>,
     val instructions: String,
-    val remaining: Int,
-    val minimum: Int
+    val remaining: Double,
+    val minimum: Double,
+    val unit: String = "unidades",
+    val hasInventory: Boolean = true
 )
 
 @Composable
@@ -68,8 +70,10 @@ fun MedicationDetailScreen(
             Text(detail.instructions)
         }
         DetailSection("Cantidad restante") {
-            Text("${detail.remaining} unidades")
-            Text("Mínimo: ${detail.minimum} unidades")
+            if (detail.hasInventory) {
+                Text("${com.medicate.app.ui.screens.inicio.numero(detail.remaining)} ${detail.unit}")
+                Text("Mínimo: ${com.medicate.app.ui.screens.inicio.numero(detail.minimum)} ${detail.unit}")
+            } else Text("Sin inventario registrado")
         }
 
         Button(
@@ -115,8 +119,8 @@ private fun MedicationDetailScreenPreview() {
                 dose = "1 comprimido (10 mg)",
                 times = listOf("08:00", "21:00"),
                 instructions = "Tomar con un vaso de agua. No suspender sin consultar al médico.",
-                remaining = 12,
-                minimum = 10
+                remaining = 12.0,
+                minimum = 10.0
             ),
             onBack = {},
             onEdit = {},
