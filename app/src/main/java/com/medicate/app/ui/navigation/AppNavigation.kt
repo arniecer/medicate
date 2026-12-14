@@ -26,8 +26,13 @@ import androidx.navigation.navArgument
 import com.medicate.app.data.repository.AppRepositorio
 import com.medicate.app.R
 import com.medicate.app.ui.components.PlaceholderScreen
-import com.medicate.app.ui.screens.inicio.HomeRoute
+import com.medicate.app.ui.screens.copias.BackupRoute
+import com.medicate.app.ui.screens.detallemedicamento.MedicationDetailRoute
 import com.medicate.app.ui.screens.historial.CalendarRoute
+import com.medicate.app.ui.screens.inicio.HomeRoute
+import com.medicate.app.ui.screens.inventario.InventoryRoute
+import com.medicate.app.ui.screens.renovaciones.RenewalsRoute
+import com.medicate.app.ui.screens.tratamientos.AddMedicationRoute
 
 private class Tab(
     val route: String,
@@ -45,6 +50,10 @@ private val tabs = listOf(
 
 private val profileArgs = listOf(
     navArgument(Routes.PROFILE_ID){ type = NavType.LongType }
+)
+
+private val medicationArgs = listOf(
+    navArgument(Routes.MEDICATION_ID) { type = NavType.LongType }
 )
 
 @Composable
@@ -102,10 +111,35 @@ fun AppNavigation(appRepositorio: AppRepositorio) {
                 CalendarRoute(profileId)
             }
             composable(Routes.INVENTORY, arguments = profileArgs) { entry ->
-                PlaceholderScreen("Inventario")
+                val profileId = requireNotNull(entry.arguments).getLong(Routes.PROFILE_ID)
+                InventoryRoute(
+                    profileId = profileId,
+                    onOpenMedication = { id -> nav.navigate(Routes.medication(id)) }
+                )
             }
-            composable(Routes.ALERTS, arguments = profileArgs){
-                PlaceholderScreen("Avisos")
+            composable(Routes.ALERTS, arguments = profileArgs) { entry ->
+                val profileId = requireNotNull(entry.arguments).getLong(Routes.PROFILE_ID)
+                RenewalsRoute(profileId)
+            }
+
+            // Pantallas a las que se llega desde otra (sin barra inferior)
+            composable(Routes.MEDICATION, arguments = medicationArgs) { entry ->
+                val medicationId = requireNotNull(entry.arguments).getLong(Routes.MEDICATION_ID)
+                MedicationDetailRoute(
+                    medicationId = medicationId,
+                    onBack = { nav.popBackStack() },
+                    onEdit = { /* pendiente: abrir el formulario en modo edición */ }
+                )
+            }
+            composable(Routes.ADD_MEDICATION, arguments = profileArgs) { entry ->
+                val profileId = requireNotNull(entry.arguments).getLong(Routes.PROFILE_ID)
+                AddMedicationRoute(
+                    profileId = profileId,
+                    onSaved = { nav.popBackStack() }
+                )
+            }
+            composable(Routes.BACKUP) {
+                BackupRoute()
             }
         }
     }

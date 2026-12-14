@@ -1,6 +1,5 @@
 package com.medicate.app.ui.screens.renovaciones
 
-import android.R.attr.label
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -26,9 +25,9 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.medicate.app.ui.theme.MedicateTheme
 
-enum class NoticeType(val label: String){
-    RENEWAL ("Receta"),
-    LOW_STOCK ("Stock")
+enum class NoticeType(val label: String) {
+    RENEWAL("Receta"),
+    LOW_STOCK("Stock")
 }
 
 data class NoticeItem(
@@ -40,21 +39,21 @@ data class NoticeItem(
     val resolved: Boolean
 )
 
-private enum class NoticeFilter(val label: String){
-    ALL ("Todos"),
-    RENEWALS ("Renovaciones"),
-    LOW_STOCK ("Stock bajo")
+private enum class NoticeFilter(val label: String) {
+    ALL("Todos"),
+    RENEWALS("Renovaciones"),
+    LOW_STOCK("Stock bajo")
 }
 
 @Composable
 fun RenewalsScreen(
     notices: List<NoticeItem>,
     onResolve: (Int) -> Unit
-){
+) {
     var filter by rememberSaveable { mutableStateOf(NoticeFilter.ALL) }
 
     val visible = notices.filter {
-        when (filter){
+        when (filter) {
             NoticeFilter.ALL -> true
             NoticeFilter.RENEWALS -> it.type == NoticeType.RENEWAL
             NoticeFilter.LOW_STOCK -> it.type == NoticeType.LOW_STOCK
@@ -64,7 +63,9 @@ fun RenewalsScreen(
     val done = visible.filter { it.resolved }
 
     Column(
-        modifier = Modifier.fillMaxSize().padding(16.dp),
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Text("Avisos y renovaciones", style = MaterialTheme.typography.headlineMedium)
@@ -83,19 +84,27 @@ fun RenewalsScreen(
             modifier = Modifier.weight(1f),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            item { Text("Pendientes", style = MaterialTheme.typography.titleMedium)}
-            if(pending.isEmpty()){
+            item { Text("Pendientes", style = MaterialTheme.typography.titleMedium) }
+            if (pending.isEmpty()) {
                 item { Text("No hay avisos pendientes") }
             }
-            items(pending, key = { it.id }){ notice ->
-                NoticeRow(notice = notice, onResolve = {onResolve(notice.id)})
+            items(pending, key = { it.id }) { notice ->
+                NoticeRow(notice = notice, onResolve = { onResolve(notice.id) })
+            }
+
+            item { Text("Completados", style = MaterialTheme.typography.titleMedium) }
+            if (done.isEmpty()) {
+                item { Text("Aún no has completado ningún aviso") }
+            }
+            items(done, key = { it.id }) { notice ->
+                NoticeRow(notice = notice, onResolve = { onResolve(notice.id) })
             }
         }
     }
 }
 
 @Composable
-private fun NoticeRow(notice: NoticeItem, onResolve: () -> Unit){
+private fun NoticeRow(notice: NoticeItem, onResolve: () -> Unit) {
     OutlinedCard(modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier.padding(12.dp),
@@ -105,20 +114,19 @@ private fun NoticeRow(notice: NoticeItem, onResolve: () -> Unit){
             Column(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(4.dp)
-            ){
+            ) {
                 Text(
                     "${notice.type.label}: ${notice.title}",
                     style = MaterialTheme.typography.titleMedium
                 )
                 Text(notice.detail)
-
-                if (!notice.resolved && notice.daysLeft != null){
+                if (!notice.resolved && notice.daysLeft != null) {
                     Text(
                         daysText(notice.daysLeft),
                         style = MaterialTheme.typography.labelMedium,
-                        color = if (notice.daysLeft <= 3){
+                        color = if (notice.daysLeft <= 3) {
                             MaterialTheme.colorScheme.error
-                        }else{
+                        } else {
                             MaterialTheme.colorScheme.onSurfaceVariant
                         }
                     )
@@ -136,7 +144,7 @@ private fun NoticeRow(notice: NoticeItem, onResolve: () -> Unit){
 private fun daysText(days: Int): String = when {
     days < 0 -> "Vencida"
     days == 0 -> "Vence hoy"
-    days == 1 -> "Queda 1 dia"
+    days == 1 -> "Queda 1 día"
     else -> "Quedan $days días"
 }
 
