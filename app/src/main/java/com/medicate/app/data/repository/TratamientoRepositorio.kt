@@ -166,4 +166,14 @@ class TratamientoRepositorio(private val baseDeDatos: AppDatabase) {
         baseDeDatos.tomaDao().eliminarPendientesDeHorario(horarioId, ahora.toLocalDate().toString(), ahora.toLocalTime().toString().take(5))
         Unit
     }
+
+    // Reemplaza una pauta únicamente antes de generar tomas; nunca borra historial.
+    suspend fun reemplazarHorarios(perfilId: Long, tratamientoId: Long, horarios: List<Horario>) = baseDeDatos.withTransaction {
+        require(obtenerPropio(perfilId, tratamientoId).activo) { "El tratamiento está finalizado" }
+        require(baseDeDatos.tomaDao().contarPorTratamiento(tratamientoId) == 0) { "No se puede cambiar una pauta con tomas" }
+        require(horarios.isNotEmpty()) { "Añade al menos un horario" }
+        horarios.forEach { validarHorario(it) }
+        horarioDao.eliminarPorTratamiento(tratamientoId)
+        horarios.forEach { horarioDao.insertar(it.copy(id = 0, tratamientoId = tratamientoId)) }
+    }
 }

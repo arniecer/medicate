@@ -12,7 +12,18 @@ import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import com.medicate.app.viewmodel.PerfilesViewModel
+import com.medicate.app.ui.screens.perfiles.*
+import com.medicate.app.ui.screens.inventario.InventoryRoute
+import com.medicate.app.ui.screens.renovaciones.RenewalsRoute
+import com.medicate.app.ui.screens.detallemedicamento.MedicationDetailRoute
+import com.medicate.app.ui.screens.tratamientos.AddMedicationRoute
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -51,6 +62,11 @@ private val profileArgs = listOf(
 // Los destinos reciben desde aquí los repositorios para sus futuros ViewModels.
 fun AppNavigation(appRepositorio: AppRepositorio) {
     val nav = rememberNavController()
+    val perfilesVm: PerfilesViewModel = viewModel(factory = viewModelFactory { initializer {
+        PerfilesViewModel(appRepositorio.perfilRepositorio)
+    } })
+    val perfiles by perfilesVm.perfiles.collectAsStateWithLifecycle()
+    var ajustes by rememberSaveable { mutableStateOf(false) }
     val backStackEntry by nav.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
     val profileId = backStackEntry?.arguments?.getLong(Routes.PROFILE_ID)
@@ -84,29 +100,52 @@ fun AppNavigation(appRepositorio: AppRepositorio) {
             modifier = Modifier.padding(padding)
         ){
             composable(Routes.PROFILES){
-                PlaceholderScreen(
-                    title = "Perfiles",
-                    buttonText = "Entra con perfil de prueba (id 1)",
-                    onButtonClick = {
-                        nav.navigate(Routes.home(1)) { launchSingleTop = true }
-                    }
-                )
+                PerfilesScreen(perfilesVm) { id -> nav.navigate(Routes.home(id)) { launchSingleTop = true } }
             }
 
             composable(Routes.HOME, arguments = profileArgs) { entry ->
                 val profileId = requireNotNull(entry.arguments).getLong(Routes.PROFILE_ID)
-                HomeRoute(profileId)
+                HomeRoute(profileId, appRepositorio) { ajustes = true }
             }
             composable(Routes.CALENDAR, arguments = profileArgs) { entry ->
                 val profileId = requireNotNull(entry.arguments).getLong(Routes.PROFILE_ID)
-                CalendarRoute(profileId)
+                CalendarRoute(profileId, appRepositorio)
             }
             composable(Routes.INVENTORY, arguments = profileArgs) { entry ->
-                PlaceholderScreen("Inventario")
+                val id = requireNotNull(entry.arguments).getLong(Routes.PROFILE_ID)
+                InventoryRoute(id, appRepositorio, { nav.navigate(Routes.detail(id, it)) }, { nav.navigate(Routes.form(id)) })
             }
-            composable(Routes.ALERTS, arguments = profileArgs){
-                PlaceholderScreen("Avisos")
+            composable(Routes.ALERTS, arguments = profileArgs) { entry ->
+                RenewalsRoute(requireNotNull(entry.arguments).getLong(Routes.PROFILE_ID), appRepositorio)
+            }
+            composable(Routes.DETAIL, arguments = profileArgs + navArgument(Routes.MEDICATION_ID) { type = NavType.LongType }) { entry ->
+                val args = requireNotNull(entry.arguments)
+                val perfil = args.getLong(Routes.PROFILE_ID)
+                val medicamento = args.getLong(Routes.MEDICATION_ID)
+                MedicationDetailRoute(perfil, medicamento, appRepositorio, { nav.popBackStack() },
+                    { tratamiento -> nav.navigate(Routes.form(perfil, medicamento, tratamiento)) })
+            }
+            composable(Routes.FORM, arguments = profileArgs + listOf(
+                navArgument(Routes.MEDICATION_ID) { type = NavType.LongType },
+                navArgument(Routes.TREATMENT_ID) { type = NavType.LongType }
+            )) { entry ->
+                val args = requireNotNull(entry.arguments)
+                val perfil = args.getLong(Routes.PROFILE_ID)
+                val medicamento = args.getLong(Routes.MEDICATION_ID)
+                AddMedicationRoute(perfil, medicamento, args.getLong(Routes.TREATMENT_ID), appRepositorio,
+                    onSaved = { id ->
+                        nav.popBackStack()
+                        if (medicamento == 0L) nav.navigate(Routes.detail(perfil, id))
+                    }, onBack = { nav.popBackStack() })
             }
         }
+    }
+
+    if (ajustes) {
+        val perfil = perfiles.find { it.id == profileId }
+        if (perfil != null) PerfilDialog(perfilesVm, perfil, { ajustes = false }, {
+            ajustes = false
+            nav.popBackStack(Routes.PROFILES, false)
+        })
     }
 }

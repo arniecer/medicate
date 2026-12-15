@@ -60,4 +60,9 @@ interface HorarioDao {
         ORDER BY Horario.hora, Horario.id
     """)
     fun obtenerPorTratamientoYPerfil(perfilId: Long, tratamientoId: Long): Flow<List<Horario>>
+
+    // Solo se usa antes de que el tratamiento tenga tomas.
+    @Query("DELETE FROM Horario WHERE tratamientoId = :tratamientoId")
+    suspend fun eliminarPorTratamiento(tratamientoId: Long)
+
 }

@@ -40,4 +40,11 @@ interface MedicamentoDao {
         """
     )
     fun buscarPorNombre(nombre: String): Flow<List<Medicamento>>
+
+    // Un medicamento pertenece al perfil por su inventario o sus tratamientos.
+    @Query("""SELECT * FROM Medicamento WHERE id = :id AND (
+        EXISTS (SELECT 1 FROM Inventario WHERE medicamentoId = :id AND perfilId = :perfilId)
+        OR EXISTS (SELECT 1 FROM Tratamiento WHERE medicamentoId = :id AND perfilId = :perfilId))""")
+    fun observarPorPerfil(perfilId: Long, id: Long): Flow<Medicamento?>
+
 }

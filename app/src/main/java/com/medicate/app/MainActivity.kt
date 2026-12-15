@@ -4,6 +4,13 @@ import com.medicate.app.data.local.database.AppDatabase
 import com.medicate.app.data.repository.AppRepositorio
 
 import android.os.Bundle
+import androidx.compose.runtime.*
+import androidx.compose.foundation.layout.Column
+import androidx.compose.material3.Button
+import androidx.lifecycle.lifecycleScope
+import com.medicate.app.data.InicializacionDatos
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -21,14 +28,33 @@ class MainActivity : ComponentActivity() {
     lateinit var repositorios: AppRepositorio
         private set
 
+    private var preparando by mutableStateOf(true)
+    private var errorInicial by mutableStateOf<String?>(null)
+
+    private fun preparar() {
+        preparando = true
+        errorInicial = null
+        lifecycleScope.launch {
+            try { InicializacionDatos.preparar(applicationContext, AppDatabase.obtenerInstancia(applicationContext), repositorios) }
+            catch (e: CancellationException) { throw e }
+            catch (e: Exception) { errorInicial = e.message ?: "No se pudo preparar la base de datos" }
+            finally { preparando = false }
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         repositorios = AppRepositorio(AppDatabase.obtenerInstancia(applicationContext))
+        preparar()
         enableEdgeToEdge()
 
         setContent {
             MedicateTheme {
-                AppNavigation(repositorios)
+                if (preparando) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("Preparando datos…") }
+                else if (errorInicial != null) Column {
+                    Text(errorInicial.orEmpty())
+                    Button(onClick = ::preparar) { Text("Reintentar") }
+                } else AppNavigation(repositorios)
             }
         }
     }

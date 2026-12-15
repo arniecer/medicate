@@ -25,11 +25,12 @@ import androidx.compose.ui.unit.dp
 import com.medicate.app.ui.theme.MedicateTheme
 
 data class InventoryItem(
-    val id: Int,
+    val id: Long,
     val name: String,
-    val quantity: Int,
-    val minimum: Int,
-    val capacity: Int
+    val quantity: Double,
+    val minimum: Double,
+    val capacity: Double,
+    val unit: String = "uds"
 ){
     val isLow: Boolean get() = quantity <= minimum
 }
@@ -37,8 +38,10 @@ data class InventoryItem(
 @Composable
 fun InventoryScreen(
     items: List<InventoryItem>,
-    onItemClick: (Int) -> Unit,
-    onAddStock: () -> Unit
+    onItemClick: (Long) -> Unit,
+    onAddStock: () -> Unit,
+    onAddMedication: () -> Unit = {},
+    loading: Boolean = false
 ){
     var query by rememberSaveable { mutableStateOf("") }
     val filtered = items.filter { it.name.contains(query, ignoreCase = true) }
@@ -52,9 +55,9 @@ fun InventoryScreen(
 
         Text(
             if (lowCount > 0){
-                "${items.size} medicamentos activos · $lowCount con stock bajo"
+                "${items.size} medicamentos · $lowCount con stock bajo"
             }else{
-                "${items.size} medicamentos activos"
+                "${items.size} medicamentos"
             }
         )
 
@@ -70,7 +73,7 @@ fun InventoryScreen(
             modifier = Modifier.weight(1f),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            if (filtered.isEmpty()){
+            if (filtered.isEmpty() && !loading){
                 item { Text("No hay medicamentos que coincidan") }
             }
             items(filtered, key = { it.id }) { item ->
@@ -78,6 +81,7 @@ fun InventoryScreen(
             }
         }
 
+        androidx.compose.material3.OutlinedButton(onClick = onAddMedication, modifier = Modifier.fillMaxWidth()) { Text("+ Añadir medicamento") }
         Button(
             onClick = onAddStock,
             modifier = Modifier.fillMaxWidth()
@@ -102,16 +106,16 @@ private fun InventoryRow(item: InventoryItem, onClick: () -> Unit){
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Text(item.name, style = MaterialTheme.typography.titleMedium)
-                Text("${item.quantity} uds")
+                Text("${com.medicate.app.ui.screens.inicio.numero(item.quantity)} ${item.unit}")
             }
 
             LinearProgressIndicator(
-                progress = { (item.quantity.toFloat() / item.capacity.coerceAtLeast(1)).coerceIn(0f, 1f) },
+                progress = { (item.quantity.toFloat() / item.capacity.toFloat().coerceAtLeast(1f)).coerceIn(0f, 1f) },
                 modifier = Modifier.fillMaxWidth()
             )
             if (item.isLow){
                 Text(
-                    "Stock bajo (mínimo ${item.minimum})",
+                    "Stock bajo (mínimo ${com.medicate.app.ui.screens.inicio.numero(item.minimum)})",
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.error
                 )
@@ -126,10 +130,10 @@ private fun InventoryScreenPreview(){
     MedicateTheme {
         InventoryScreen(
             items = listOf(
-                InventoryItem(1, "Enalapril 10 mg", quantity = 12, minimum = 10, capacity = 28),
-                InventoryItem(2, "Metformina 850 mg", quantity = 40, minimum = 10, capacity = 60),
-                InventoryItem(3, "Atorvastatina 20 mg", quantity = 5, minimum = 7, capacity = 28),
-                InventoryItem(4, "Omeprazol 20 mg", quantity = 22, minimum = 7, capacity = 28)
+                InventoryItem(1, "Enalapril 10 mg", quantity = 12.0, minimum = 10.0, capacity = 28.0),
+                InventoryItem(2, "Metformina 850 mg", quantity = 40.0, minimum = 10.0, capacity = 60.0),
+                InventoryItem(3, "Atorvastatina 20 mg", quantity = 5.0, minimum = 7.0, capacity = 28.0),
+                InventoryItem(4, "Omeprazol 20 mg", quantity = 22.0, minimum = 7.0, capacity = 28.0)
             ),
             onItemClick = {},
             onAddStock = {}

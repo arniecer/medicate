@@ -44,7 +44,7 @@ fun DoseCard(dose: DoseUi, onToggle: (() -> Unit)?) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Text(
-                    if (dose.taken) "Tomada" else "Pendiente",
+                    when (dose.estado) { "tomada" -> "Tomada"; "omitida" -> "Omitida"; else -> "Pendiente" },
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
