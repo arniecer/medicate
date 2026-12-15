@@ -1,6 +1,6 @@
 package com.medicate.app.viewmodel
 
-import android.database.sqlite.SQLiteException
+import android.database.sqlite.SQLiteConstraintException
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -23,6 +23,8 @@ class PerfilesViewModel(private val repositorio: PerfilRepositorio) : ViewModel(
     val cargando = cargandoMutable.asStateFlow()
     private val guardandoMutable = MutableStateFlow(false)
     val guardando = guardandoMutable.asStateFlow()
+    private val errorOperacionMutable = MutableStateFlow<String?>(null)
+    val errorOperacion = errorOperacionMutable.asStateFlow()
     val perfiles = repositorio.obtenerTodos().onEach { cargandoMutable.value = false }.catch { e ->
         if (e is CancellationException) throw e
         cargandoMutable.value = false
@@ -36,20 +38,49 @@ class PerfilesViewModel(private val repositorio: PerfilRepositorio) : ViewModel(
     }
 
     fun guardar(nombre: String, perfil: Perfil?, terminado: () -> Unit, informarError: (String) -> Unit = {}) {
+        ejecutarOperacion("No se ha podido guardar el perfil", terminado, informarError) {
+            if (perfil == null) repositorio.insertar(Perfil(nombre = nombre))
+            else repositorio.actualizar(perfil.copy(nombre = nombre))
+        }
+    }
+
+    fun eliminar(perfil: Perfil, terminado: () -> Unit) {
+        ejecutarOperacion("No se ha podido eliminar el perfil", terminado) {
+            try {
+                repositorio.eliminar(perfil)
+            } catch (e: SQLiteConstraintException) {
+                throw IllegalStateException("No se puede eliminar un perfil con tratamientos o inventario asociados.", e)
+            }
+        }
+    }
+
+    fun limpiarErrorOperacion() {
+        errorOperacionMutable.value = null
+    }
+
+    private fun ejecutarOperacion(
+        mensajeAlternativo: String,
+        terminado: () -> Unit,
+        informarError: (String) -> Unit = {},
+        operacion: suspend () -> Unit
+    ) {
         if (guardandoMutable.value) return
         guardandoMutable.value = true
-        errorMutable.value = null
+        limpiarErrorOperacion()
         viewModelScope.launch {
             try {
-                if (perfil == null) repositorio.insertar(Perfil(nombre = nombre))
-                else repositorio.actualizar(perfil.copy(nombre = nombre))
-                terminado()
-            } catch (e: CancellationException) { throw e }
-            catch (e: Exception) {
-                val mensaje = e.message ?: "No se ha podido guardar el perfil"
-                errorMutable.value = mensaje
+                operacion()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                val mensaje = e.message ?: mensajeAlternativo
+                errorOperacionMutable.value = mensaje
                 informarError(mensaje)
-            } finally { guardandoMutable.value = false }
+                return@launch
+            } finally {
+                guardandoMutable.value = false
+            }
+            terminado()
         }
     }
 }
