@@ -1,5 +1,6 @@
 package com.medicate.app.ui.navigation
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DateRange
@@ -12,6 +13,7 @@ import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -19,7 +21,9 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.medicate.app.viewmodel.PerfilesViewModel
-import com.medicate.app.ui.screens.perfiles.*
+import com.medicate.app.ui.screens.perfiles.DialogoAjustesPerfil
+import com.medicate.app.ui.screens.perfiles.FormularioPerfil
+import com.medicate.app.ui.screens.perfiles.PantallaPerfiles
 import com.medicate.app.ui.screens.inventario.InventoryRoute
 import com.medicate.app.ui.screens.renovaciones.RenewalsRoute
 import com.medicate.app.ui.screens.detallemedicamento.MedicationDetailRoute
@@ -28,6 +32,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -36,7 +41,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.medicate.app.data.repository.AppRepositorio
 import com.medicate.app.R
-import com.medicate.app.ui.components.PlaceholderScreen
+import com.medicate.app.ui.components.EstadoOperacion
 import com.medicate.app.ui.screens.inicio.HomeRoute
 import com.medicate.app.ui.screens.historial.CalendarRoute
 
@@ -69,19 +74,19 @@ fun AppNavigation(appRepositorio: AppRepositorio) {
     var ajustes by rememberSaveable { mutableStateOf(false) }
     val backStackEntry by nav.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
-    val profileId = backStackEntry?.arguments?.getLong(Routes.PROFILE_ID)
-    val showBottonBar = profileId != null && tabs.any { it.route == currentRoute }
+    val perfilActivoId = backStackEntry?.arguments?.getLong(Routes.PROFILE_ID)
+    val mostrarBarra = tabs.any { it.route == currentRoute }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         bottomBar = {
-            if (showBottonBar && profileId != null) {
+            if (mostrarBarra && perfilActivoId != null) {
                 NavigationBar {
                     tabs.forEach { tab ->
                         NavigationBarItem(
                             selected = currentRoute == tab.route,
                             onClick = {
-                                nav.navigate(tab.destination(profileId)){
+                                nav.navigate(tab.destination(perfilActivoId)){
                                     popUpTo(Routes.PROFILES)
                                     launchSingleTop = true
                                 }
@@ -99,8 +104,34 @@ fun AppNavigation(appRepositorio: AppRepositorio) {
             startDestination = Routes.PROFILES,
             modifier = Modifier.padding(padding)
         ){
-            composable(Routes.PROFILES){
-                PerfilesScreen(perfilesVm) { id -> nav.navigate(Routes.home(id)) { launchSingleTop = true } }
+            composable(Routes.PROFILES) {
+                PantallaPerfiles(
+                    vm = perfilesVm,
+                    alSeleccionar = { id -> nav.navigate(Routes.home(id)) { launchSingleTop = true } },
+                    alCrear = { nav.navigate(Routes.PERFIL_NUEVO) { launchSingleTop = true } },
+                    alEditar = { id -> nav.navigate(Routes.editarPerfil(id)) { launchSingleTop = true } }
+                )
+            }
+            composable(Routes.PERFIL_NUEVO) {
+                FormularioPerfil(perfilesVm, perfil = null, alVolver = { nav.popBackStack() })
+            }
+            composable(
+                route = Routes.PERFIL_EDITAR,
+                arguments = listOf(navArgument(Routes.PERFIL_A_EDITAR_ID) { type = NavType.LongType })
+            ) { entrada ->
+                val perfilId = requireNotNull(entrada.arguments).getLong(Routes.PERFIL_A_EDITAR_ID)
+                val perfil = perfiles.find { it.id == perfilId }
+                if (perfil != null) {
+                    FormularioPerfil(perfilesVm, perfil, alVolver = { nav.popBackStack() })
+                } else {
+                    val cargando by perfilesVm.cargando.collectAsStateWithLifecycle()
+                    val error by perfilesVm.error.collectAsStateWithLifecycle()
+                    Column(Modifier.padding(24.dp)) {
+                        EstadoOperacion(cargando, error)
+                        if (!cargando && error == null) Text("Este perfil ya no está disponible.")
+                        TextButton(onClick = { nav.popBackStack() }) { Text("Volver") }
+                    }
+                }
             }
 
             composable(Routes.HOME, arguments = profileArgs) { entry ->
@@ -141,9 +172,9 @@ fun AppNavigation(appRepositorio: AppRepositorio) {
         }
     }
 
-    if (ajustes) {
-        val perfil = perfiles.find { it.id == profileId }
-        if (perfil != null) PerfilDialog(perfilesVm, perfil, { ajustes = false }, {
+    if (ajustes && currentRoute == Routes.HOME) {
+        val perfil = perfiles.find { it.id == perfilActivoId }
+        if (perfil != null) DialogoAjustesPerfil(perfilesVm, perfil, { ajustes = false }, {
             ajustes = false
             nav.popBackStack(Routes.PROFILES, false)
         })
