@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.Button
 import androidx.lifecycle.lifecycleScope
 import com.medicate.app.data.InicializacionDatos
+import com.medicate.app.notifications.MedicationReminderSync
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import androidx.activity.ComponentActivity
@@ -35,7 +36,11 @@ class MainActivity : ComponentActivity() {
         preparando = true
         errorInicial = null
         lifecycleScope.launch {
-            try { InicializacionDatos.preparar(applicationContext, AppDatabase.obtenerInstancia(applicationContext), repositorios) }
+            try {
+                val db = AppDatabase.obtenerInstancia(applicationContext)
+                InicializacionDatos.preparar(applicationContext, db, repositorios)
+                MedicationReminderSync(applicationContext, db).sincronizarTodasLasAlarmas()
+            }
             catch (e: CancellationException) { throw e }
             catch (e: Exception) { errorInicial = e.message ?: "No se pudo preparar la base de datos" }
             finally { preparando = false }

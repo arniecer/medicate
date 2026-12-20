@@ -9,6 +9,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import androidx.compose.ui.platform.LocalContext
+import com.medicate.app.data.local.database.AppDatabase
+import com.medicate.app.notifications.MedicationReminderSync
 import com.medicate.app.data.repository.AppRepositorio
 import com.medicate.app.viewmodel.AvisosViewModel
 import com.medicate.app.viewmodel.InventarioViewModel
@@ -23,12 +26,16 @@ fun RenewalsRoute(perfilId: Long, app: AppRepositorio) {
         factory = viewModelFactory { initializer { InventarioViewModel(perfilId, app) } })
     val estado by vm.estado.collectAsStateWithLifecycle()
     val stock by inventario.estado.collectAsStateWithLifecycle()
+    val context = LocalContext.current
     var reponer by rememberSaveable { mutableStateOf<Long?>(null) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { vm.cargar() }
     Column {
         EstadoOperacion(estado.cargando, estado.error, vm::cargar)
         RenewalsScreen(estado.avisos, onResolve = { aviso ->
-            if (aviso.type == NoticeType.RENEWAL) vm.completar(aviso.id) else reponer = aviso.medicamentoId
+            if (aviso.type == NoticeType.RENEWAL) {
+                vm.completar(aviso.id)
+                MedicationReminderSync(context, AppDatabase.obtenerInstancia(context)).cancelarRenovacion(aviso.id)
+            } else reponer = aviso.medicamentoId
         }, saving = estado.guardando, loading = estado.cargando)
     }
     if (reponer != null) ReposicionDialog(stock.items, reponer, stock.guardando, stock.error,
